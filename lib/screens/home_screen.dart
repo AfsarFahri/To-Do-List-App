@@ -6,6 +6,12 @@ import '../widgets/loading_indicator.dart';
 import 'add_edit_note_screen.dart';
 import 'note_detail_screen.dart';
 
+// Ganti warna AppBar menjadi Putih dan Text/Ikon menjadi Dark/Hitam
+const Color _appBarColor = Colors.white;
+const Color _primaryTextColor = Color(0xFF1E1E1E); // Hampir Hitam
+const Color _secondaryTextColor = Color(0xFF6B7280); // Abu-abu
+const Color _primaryColor = Color(0xFF007BFF);
+
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -24,6 +30,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _loadNotes();
   }
 
+  // LOGIC Fungsionalitas tetap dipertahankan
   Future<void> _loadNotes() async {
     print('🔄 Loading notes...');
     setState(() {
@@ -393,24 +400,63 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Tampilan Mobile Friendly - Meniru desain card task/notes
     return Scaffold(
+      backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text(
-          'Aplikasi Catatan Saya',
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-          ),
+        // Desain AppBar menjadi lebih minimalis (putih)
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              // Menyesuaikan dengan tampilan 'Today, 22 April 2024'
+              'Hari Ini, ${DateTime.now().day} ${const [
+                'Januari',
+                'Februari',
+                'Maret',
+                'April',
+                'Mei',
+                'Juni',
+                'Juli',
+                'Agustus',
+                'September',
+                'Oktober',
+                'November',
+                'Desember'
+              ][DateTime.now().month - 1]} ${DateTime.now().year}',
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: _primaryTextColor,
+              ),
+            ),
+            const Text(
+              'Catatan Saya',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: _secondaryTextColor,
+              ),
+            ),
+          ],
         ),
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
-        elevation: 2,
-        toolbarHeight: 60,
+        backgroundColor: _appBarColor,
+        foregroundColor: _primaryTextColor, // Warna Ikon
+        elevation: 0, // Hilangkan shadow AppBar
+        toolbarHeight: 70,
         actions: [
+          // Filter Icon (Meniru desain image_eb299c.png)
+          IconButton(
+            icon: const Icon(Icons.filter_list, size: 28),
+            onPressed: () {
+              // Action bisa untuk menampilkan filter catatan (Label, Selesai/Belum)
+              _showError('Fungsionalitas Filter belum diimplementasikan');
+            },
+            tooltip: 'Filter',
+          ),
           if (_notes.isNotEmpty)
             PopupMenuButton<String>(
               icon: const Icon(Icons.more_vert, size: 28),
-              iconSize: 28,
               onSelected: (value) {
                 switch (value) {
                   case 'delete_all':
@@ -419,9 +465,23 @@ class _HomeScreenState extends State<HomeScreen> {
                   case 'delete_completed':
                     _deleteCompletedNotes();
                     break;
+                  case 'refresh':
+                    _loadNotes();
+                    break;
                 }
               },
               itemBuilder: (BuildContext context) => [
+                const PopupMenuItem<String>(
+                  value: 'refresh',
+                  height: 50,
+                  child: Row(
+                    children: [
+                      Icon(Icons.refresh, color: Colors.blueGrey, size: 24),
+                      SizedBox(width: 12),
+                      Text('Refresh', style: TextStyle(fontSize: 16)),
+                    ],
+                  ),
+                ),
                 const PopupMenuItem<String>(
                   value: 'delete_completed',
                   height: 50,
@@ -430,10 +490,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       Icon(Icons.check_circle_outline,
                           color: Colors.orange, size: 24),
                       SizedBox(width: 12),
-                      Text(
-                        'Hapus yang Selesai',
-                        style: TextStyle(fontSize: 16),
-                      ),
+                      Text('Hapus yang Selesai',
+                          style: TextStyle(fontSize: 16)),
                     ],
                   ),
                 ),
@@ -444,46 +502,38 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       Icon(Icons.delete_sweep, color: Colors.red, size: 24),
                       SizedBox(width: 12),
-                      Text(
-                        'Hapus Semua',
-                        style: TextStyle(fontSize: 16),
-                      ),
+                      Text('Hapus Semua', style: TextStyle(fontSize: 16)),
                     ],
                   ),
                 ),
               ],
             ),
-          IconButton(
-            icon: const Icon(Icons.refresh, size: 28),
-            iconSize: 28,
-            onPressed: _loadNotes,
-            tooltip: 'Refresh',
-          ),
         ],
       ),
       body: _isLoading
           ? const LoadingIndicator()
           : _notes.isEmpty
-              ? const Center(
+              ? Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.note_add, size: 80, color: Colors.grey),
-                      SizedBox(height: 24),
-                      Text(
+                      const Icon(Icons.note_add,
+                          size: 80, color: _secondaryTextColor),
+                      const SizedBox(height: 24),
+                      const Text(
                         'Belum ada catatan',
                         style: TextStyle(
                           fontSize: 22,
-                          color: Colors.grey,
+                          color: _secondaryTextColor,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
-                      SizedBox(height: 8),
+                      const SizedBox(height: 8),
                       Text(
-                        'Tap tombol + untuk menambah catatan baru',
+                        'Tap tombol Tambah untuk menambah catatan baru',
                         style: TextStyle(
                           fontSize: 16,
-                          color: Colors.grey,
+                          color: _secondaryTextColor.withOpacity(0.7),
                         ),
                       ),
                     ],
@@ -491,6 +541,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 )
               : RefreshIndicator(
                   onRefresh: _loadNotes,
+                  color: _primaryColor, // Warna refresh indicator
                   child: NoteList(
                     notes: _notes,
                     onTap: _viewNote,
@@ -500,7 +551,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _addNote,
-        backgroundColor: Colors.blue,
+        // Menggunakan warna ungu/purple untuk kesan modern (seperti desain terlampir)
+        backgroundColor: _primaryColor,
         foregroundColor: Colors.white,
         tooltip: 'Tambah Catatan',
         icon: const Icon(Icons.add, size: 28),
@@ -511,7 +563,7 @@ class _HomeScreenState extends State<HomeScreen> {
             fontWeight: FontWeight.bold,
           ),
         ),
-        elevation: 4,
+        elevation: 6, // Menaikkan elevasi untuk kesan 'pop-up'
       ),
     );
   }

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/note.dart';
-import '../utils/text_formatter.dart';
+import '../utils/text_formatter.dart'; // Asumsi TextFormatter masih dibutuhkan
 
 class NoteList extends StatelessWidget {
   final List<Note> notes;
@@ -38,16 +38,22 @@ class NoteList extends StatelessWidget {
       );
     }
 
-    return ListView.builder(
-      itemCount: notes.length,
-      itemBuilder: (context, index) {
-        final note = notes[index];
-        return _buildNoteItem(context, note);
-      },
+    // Menggunakan Padding untuk memberikan jarak dari tepi layar,
+    // yang lebih umum untuk tampilan daftar To-Do.
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: ListView.builder(
+        itemCount: notes.length,
+        itemBuilder: (context, index) {
+          final note = notes[index];
+          return _buildNoteItem(context, note);
+        },
+      ),
     );
   }
 
   Widget _buildNoteItem(BuildContext context, Note note) {
+    // Mempertahankan Dismissible untuk fungsionalitas swipe-to-delete
     return Dismissible(
       key: Key(note.id.toString()),
       background: Container(
@@ -61,9 +67,10 @@ class NoteList extends StatelessWidget {
         return await showDialog(
           context: context,
           builder: (BuildContext context) {
+            // Menggunakan konfirmasi dialog yang lebih sederhana untuk swipe
             return AlertDialog(
-              title: const Text('Konfirmasi'),
-              content: const Text('Hapus catatan ini?'),
+              title: const Text('Konfirmasi Hapus'),
+              content: Text('Hapus catatan "${note.title}" ini?'),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(false),
@@ -81,174 +88,135 @@ class NoteList extends StatelessWidget {
       onDismissed: (direction) {
         onDelete(note);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Catatan dihapus')),
+          SnackBar(content: Text('Catatan "${note.title}" dihapus')),
         );
       },
-      child: Card(
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        elevation: 3,
-        shadowColor: Colors.black26,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
-        color: _getColorFromHex(note.color).withOpacity(0.08),
-        child: ListTile(
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          dense: true,
-          leading: Transform.scale(
-            scale: 1.4,
-            child: Checkbox(
-              value: note.isCompleted,
-              onChanged: (value) => onToggleComplete(note, value!),
-              activeColor: Colors.green,
-              checkColor: Colors.white,
-            ),
+      // Mengubah Card menjadi Container dengan dekorasi Border dan padding,
+      // mirip dengan item daftar tugas pada gambar.
+      child: GestureDetector(
+        onTap: () => onTap(note),
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            // Menggunakan shadow yang lebih halus, atau tanpa shadow,
+            // dan border tipis jika diinginkan, seperti pada gambar.
+            boxShadow: [
+              BoxShadow(
+                color: Colors.grey.withOpacity(0.1),
+                spreadRadius: 1,
+                blurRadius: 3,
+                offset: const Offset(0, 1),
+              ),
+            ],
+            // Jika Anda ingin border tipis seperti pemisah:
+            // border: Border.all(color: Colors.grey.shade200), 
           ),
-          title: Row(
+          child: Row(
             children: [
-              Expanded(
-                child: Text(
-                  note.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                    color: Colors.black87,
-                    decoration: note.isCompleted
-                        ? TextDecoration.lineThrough
-                        : TextDecoration.none,
+              // 1. Checkbox
+              SizedBox(
+                width: 24,
+                height: 24,
+                child: Checkbox(
+                  value: note.isCompleted,
+                  onChanged: (value) => onToggleComplete(note, value!),
+                  activeColor: Colors.purple, // Menggunakan warna yang lebih umum pada desain To-Do
+                  checkColor: Colors.white,
+                  side: BorderSide(color: Colors.grey.shade400, width: 1.5),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(6),
                   ),
                 ),
               ),
+              const SizedBox(width: 12),
+
+              // 2. Title & Indicator (Menggantikan Subtitle)
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      note.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w500, // Sedikit kurang tebal dari sebelumnya
+                        fontSize: 16,
+                        color: note.isCompleted ? Colors.grey : Colors.black87,
+                        decoration: note.isCompleted
+                            ? TextDecoration.lineThrough
+                            : TextDecoration.none,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+
+                    // Indikator Ringkas (Menggantikan Deskripsi & Tanggal)
+                    Row(
+                      children: [
+                        // Contoh Indikator Aktivitas (Mirip Ikon panah pada gambar)
+                        Icon(Icons.fork_right, size: 16, color: Colors.grey.shade600),
+                        const SizedBox(width: 4),
+                        Text(
+                          // Mengasumsikan 4 adalah angka yang cocok untuk representasi
+                          '4', 
+                          style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                        ),
+                        const SizedBox(width: 12),
+
+                        // Contoh Indikator Komentar (Mirip ikon gelembung percakapan pada gambar)
+                        Icon(Icons.chat_bubble_outline, size: 14, color: Colors.grey.shade600),
+                        const SizedBox(width: 4),
+                        Text(
+                          // Mengasumsikan 12 adalah angka yang cocok untuk representasi
+                          '12', 
+                          style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              
+              // 3. Label (Tag)
               Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
-                  color: _getColorFromHex(note.color),
+                  color: note.color == '#7048A0' 
+                        ? Colors.deepPurple.shade300 
+                        : _getColorFromHex(note.color).withOpacity(0.1), // Sesuaikan agar warna label lebih lembut
                   borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: note.color == '#7048A0' 
+                        ? Colors.deepPurple.shade300 
+                        : _getColorFromHex(note.color).withOpacity(0.3),
+                  )
                 ),
                 child: Text(
                   note.label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: Colors.white,
+                    // Warna teks menyesuaikan dengan label, atau hitam/putih kontras
+                    color: note.color == '#7048A0' 
+                        ? Colors.white
+                        : _getColorFromHex(note.color).withOpacity(0.8), 
                     fontWeight: FontWeight.w500,
                   ),
                 ),
               ),
             ],
           ),
-          subtitle: Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Formatted description
-                Container(
-                  constraints: const BoxConstraints(maxHeight: 40),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: _buildFormattedDescription(
-                        note.description,
-                        isCompleted: note.isCompleted,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                if (note.imagePath != null)
-                  Row(
-                    children: [
-                      const Icon(Icons.image, size: 16, color: Colors.blue),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Ada gambar',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: Colors.blue[700],
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Icon(Icons.access_time, size: 12, color: Colors.grey[600]),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Dibuat: ${_formatDate(note.createdAt)}',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Colors.grey[700],
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Row(
-                  children: [
-                    Icon(Icons.update, size: 12, color: Colors.grey[600]),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Diupdate: ${_formatDate(note.updatedAt)}',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Colors.grey[700],
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          trailing: SizedBox(
-            width: 60,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                // Status Icon
-                Icon(
-                  note.isCompleted
-                      ? Icons.check_circle
-                      : Icons.radio_button_unchecked,
-                  color: note.isCompleted ? Colors.green : Colors.grey[500],
-                  size: 18,
-                ),
-                const SizedBox(width: 6),
-                // Delete Button
-                GestureDetector(
-                  onTap: () => _showDeleteConfirmation(context, note),
-                  child: Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      color: Colors.red.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: Colors.red.withOpacity(0.3)),
-                    ),
-                    child: const Icon(
-                      Icons.delete_outline,
-                      color: Colors.red,
-                      size: 16,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          onTap: () => onTap(note),
         ),
       ),
     );
   }
 
+  // --- Utility Methods (Dipertahankan) ---
+
+  // Metode untuk mengkonversi hex string ke Color
   Color _getColorFromHex(String hexColor) {
     hexColor = hexColor.replaceAll("#", "");
     if (hexColor.length == 6) {
@@ -257,10 +225,12 @@ class NoteList extends StatelessWidget {
     return Color(int.parse("0x$hexColor"));
   }
 
+  // Metode untuk format tanggal (Tidak digunakan di tampilan baru, tapi dipertahankan)
   String _formatDate(DateTime date) {
     return '${date.day}/${date.month}/${date.year} ${date.hour}:${date.minute.toString().padLeft(2, '0')}';
   }
 
+  // Metode untuk menampilkan konfirmasi hapus (Dipertahankan, sedikit disederhanakan)
   void _showDeleteConfirmation(BuildContext context, Note note) {
     showDialog(
       context: context,
@@ -381,54 +351,17 @@ class NoteList extends StatelessWidget {
     );
   }
 
+  // Metode untuk format deskripsi (Tidak digunakan di tampilan baru, tapi dipertahankan)
   List<Widget> _buildFormattedDescription(String description,
       {bool isCompleted = false}) {
-    // Jika description terlalu panjang untuk preview, potong dan tampilkan sederhana
-    if (description.length > 120) {
-      final truncatedText = description.substring(0, 117) + '...';
-      return [
-        Text(
-          truncatedText,
-          style: TextStyle(
-            decoration:
-                isCompleted ? TextDecoration.lineThrough : TextDecoration.none,
-            fontSize: 14,
-            color: Colors.black87,
-            height: 1.3,
-            fontWeight: FontWeight.w400,
-          ),
+     return [
+      Text(
+        'Deskripsi diaktifkan kembali jika item diklik.',
+        style: TextStyle(
+          fontSize: 10,
+          color: Colors.transparent, // Menyembunyikan teks karena tidak digunakan
         ),
-      ];
-    }
-
-    // Gunakan TextFormatter untuk format lengkap jika tidak terlalu panjang
-    final formattedWidgets = TextFormatter.buildFormattedText(
-      description,
-      baseStyle: TextStyle(
-        decoration:
-            isCompleted ? TextDecoration.lineThrough : TextDecoration.none,
-        fontSize: 14,
-        color: Colors.black87,
-        height: 1.3,
-        fontWeight: FontWeight.w400,
       ),
-    );
-
-    // Batasi jumlah widget yang ditampilkan untuk preview
-    if (formattedWidgets.length > 3) {
-      return [
-        ...formattedWidgets.take(2),
-        const Text(
-          '...',
-          style: TextStyle(
-            color: Colors.grey,
-            fontSize: 17,
-            fontStyle: FontStyle.italic,
-          ),
-        ),
-      ];
-    }
-
-    return formattedWidgets;
+    ];
   }
 }

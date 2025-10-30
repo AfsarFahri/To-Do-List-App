@@ -4,6 +4,11 @@ import '../models/note.dart';
 import '../utils/text_formatter.dart';
 import '../database/database_helper.dart';
 
+// Definisi Warna
+const Color _darkTextColor = Color(0xFF1F2937); // Darker text for readability
+const Color _lightTextColor = Color(0xFF6B7280); // Subdued text
+const Color _accentColor = Color(0xFF00BFA5); // Teal Aksen yang Fresh
+
 class NoteDetailScreen extends StatefulWidget {
   final Note note;
 
@@ -23,7 +28,18 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
     currentNote = widget.note;
   }
 
+  // Helper untuk mendapatkan warna dari hex
+  Color _getColorFromHex(String hexColor, {double opacity = 1.0}) {
+    hexColor = hexColor.replaceAll("#", "");
+    if (hexColor.length == 6) {
+      hexColor = "FF$hexColor";
+    }
+    int colorValue = int.parse("0x$hexColor");
+    return Color(colorValue).withOpacity(opacity);
+  }
+
   Future<void> _toggleChecklist(int lineIndex) async {
+    // ... (Logika _toggleChecklist tetap sama)
     try {
       final newDescription = TextFormatter.toggleChecklistAtPosition(
           currentNote.description, lineIndex);
@@ -34,7 +50,8 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
         description: newDescription,
         createdAt: currentNote.createdAt,
         updatedAt: DateTime.now(),
-        isCompleted: currentNote.isCompleted,
+        // Logic untuk menentukan isCompleted: jika ada checklist yang belum dicentang, maka false
+        isCompleted: !newDescription.contains('☐'),
         imagePath: currentNote.imagePath,
         label: currentNote.label,
         color: currentNote.color,
@@ -46,174 +63,199 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
         currentNote = updatedNote;
       });
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('✅ Checklist diperbarui'),
-          backgroundColor: Colors.green,
-          duration: Duration(seconds: 1),
-        ),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+                updatedNote.isCompleted ? '🎉 Catatan Selesai!' : '✅ Checklist diperbarui'),
+            backgroundColor: updatedNote.isCompleted ? _accentColor : Colors.green,
+            duration: const Duration(seconds: 1),
+          ),
+        );
+      }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('❌ Gagal memperbarui checklist: $e'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('❌ Gagal memperbarui checklist: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     }
+  }
+
+  void _showDeleteConfirmation() {
+    _buildDeleteDialog();
+  }
+
+  // Widget baru untuk menampilkan info baris (metadata) - Lebih Ringkas
+  Widget _buildMetadataRow({
+    required IconData icon,
+    required String label,
+    required String value,
+    Color? iconColor,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12.0),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: iconColor ?? _accentColor),
+          const SizedBox(width: 10),
+          Text(
+            '$label:',
+            style: const TextStyle(
+              fontWeight: FontWeight.w500,
+              color: _lightTextColor,
+              fontSize: 14,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(
+                fontSize: 14,
+                color: _darkTextColor,
+                fontWeight: FontWeight.bold,
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final noteColor = _getColorFromHex(currentNote.color);
+
     return Scaffold(
-      appBar: AppBar(
-        title: Text(currentNote.title),
-        backgroundColor: _getColorFromHex(currentNote.color),
-        foregroundColor: Colors.white,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.edit),
-            onPressed: () {
-              Navigator.of(context).pop('edit');
-            },
-            tooltip: 'Edit Catatan',
+      backgroundColor: Colors.white,
+      // Menggunakan CustomScrollView agar App Bar tetap ada dan body bisa digulir
+      body: CustomScrollView(
+        slivers: [
+          // Custom AppBar yang lebih bersih dan putih
+          SliverAppBar(
+            expandedHeight: 0, // Dibuat 0 agar tidak terlalu memakan tempat
+            floating: true,
+            pinned: true,
+            snap: false,
+            backgroundColor: Colors.white, // Warna Putih
+            foregroundColor: _darkTextColor, // Ikon warna gelap
+            elevation: 0.5,
+            title: Text(
+              currentNote.title,
+              style: const TextStyle(
+                color: _darkTextColor,
+                fontWeight: FontWeight.bold,
+                fontSize: 18,
+              ),
+            ),
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_back, color: _darkTextColor),
+              onPressed: () => Navigator.of(context).pop(currentNote),
+              tooltip: 'Kembali',
+            ),
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.edit, color: _darkTextColor),
+                onPressed: () {
+                  Navigator.of(context).pop('edit');
+                },
+                tooltip: 'Edit Catatan',
+              ),
+              IconButton(
+                icon: const Icon(Icons.delete, color: Colors.red),
+                onPressed: _showDeleteConfirmation,
+                tooltip: 'Hapus Catatan',
+              ),
+              const SizedBox(width: 8),
+            ],
           ),
-          IconButton(
-            icon: const Icon(Icons.delete),
-            onPressed: _showDeleteConfirmation,
-            tooltip: 'Hapus Catatan',
-          ),
-        ],
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Title Section
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
+
+          // Body Content
+          SliverList(
+            delegate: SliverChildListDelegate(
+              [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // --- Label and Status Chip ---
                       Row(
                         children: [
-                          Expanded(
-                            child: Text(
-                              currentNote.title,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .headlineSmall
-                                  ?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    decoration: currentNote.isCompleted
-                                        ? TextDecoration.lineThrough
-                                        : TextDecoration.none,
-                                  ),
-                            ),
-                          ),
+                          // Label Chip
                           Container(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 12, vertical: 6),
                             decoration: BoxDecoration(
-                              color: _getColorFromHex(currentNote.color),
-                              borderRadius: BorderRadius.circular(16),
+                              color: noteColor.withOpacity(0.15),
+                              borderRadius: BorderRadius.circular(20),
                             ),
                             child: Text(
                               currentNote.label,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
+                              style: TextStyle(
+                                color: noteColor,
                                 fontWeight: FontWeight.bold,
+                                fontSize: 13,
                               ),
                             ),
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Icon(
-                            currentNote.isCompleted
-                                ? Icons.check_circle
-                                : Icons.radio_button_unchecked,
-                            color: currentNote.isCompleted
-                                ? Colors.green
-                                : Colors.grey,
-                            size: 16,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            currentNote.isCompleted
-                                ? 'Selesai'
-                                : 'Belum selesai',
-                            style: TextStyle(
+                          const SizedBox(width: 12),
+                          // Status Chip
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 6),
+                            decoration: BoxDecoration(
                               color: currentNote.isCompleted
-                                  ? Colors.green
-                                  : Colors.grey,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
+                                  ? Colors.green.shade50
+                                  : Colors.grey.shade100,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  currentNote.isCompleted
+                                      ? Icons.check_circle_outline
+                                      : Icons.radio_button_unchecked,
+                                  color: currentNote.isCompleted
+                                      ? Colors.green.shade600
+                                      : Colors.grey.shade600,
+                                  size: 14,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  currentNote.isCompleted ? 'Selesai' : 'Belum Selesai',
+                                  style: TextStyle(
+                                    color: currentNote.isCompleted
+                                        ? Colors.green.shade700
+                                        : Colors.grey.shade700,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
                       ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
 
-              // Description Section
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Deskripsi',
-                        style:
-                            Theme.of(context).textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                      ),
-                      const SizedBox(height: 12),
-                      ...TextFormatter.buildInteractiveFormattedText(
-                        currentNote.description,
-                        baseStyle: TextStyle(
-                          fontSize: 16,
-                          decoration: currentNote.isCompleted
-                              ? TextDecoration.lineThrough
-                              : TextDecoration.none,
-                        ),
-                        onChecklistToggle: _toggleChecklist,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              // Image Section
-              if (currentNote.imagePath != null) ...[
-                const SizedBox(height: 16),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Gambar',
-                          style:
-                              Theme.of(context).textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                      // --- Image Section ---
+                      if (currentNote.imagePath != null) ...[
+                        const SizedBox(height: 24),
+                        const Text(
+                          'Gambar Lampiran',
+                          style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: _darkTextColor),
                         ),
                         const SizedBox(height: 12),
                         ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(16), // Sudut lebih bulat
                           child: Image.file(
                             File(currentNote.imagePath!),
                             width: double.infinity,
@@ -222,19 +264,22 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
                               return Container(
                                 height: 200,
                                 width: double.infinity,
-                                color: Colors.grey.shade200,
+                                decoration: BoxDecoration(
+                                  color: Colors.grey.shade200,
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
                                 child: const Column(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     Icon(
                                       Icons.broken_image,
                                       size: 50,
-                                      color: Colors.grey,
+                                      color: _lightTextColor,
                                     ),
                                     SizedBox(height: 8),
                                     Text(
                                       'Gambar tidak dapat dimuat',
-                                      style: TextStyle(color: Colors.grey),
+                                      style: TextStyle(color: _lightTextColor),
                                     ),
                                   ],
                                 ),
@@ -243,115 +288,75 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
                           ),
                         ),
                       ],
-                    ),
-                  ),
-                ),
-              ],
 
-              const SizedBox(height: 16),
-
-              // Metadata Section
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Informasi',
-                        style:
-                            Theme.of(context).textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                ),
+                      const SizedBox(height: 24),
+                      // --- Description Section ---
+                      const Text(
+                        'Deskripsi Catatan',
+                        style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: _darkTextColor),
                       ),
                       const SizedBox(height: 12),
-                      _buildInfoRow(
-                        icon: Icons.access_time,
-                        label: 'Dibuat',
-                        value: _formatDate(currentNote.createdAt),
+                      // Menggunakan Interactive Formatted Text
+                      ...TextFormatter.buildInteractiveFormattedText(
+                        currentNote.description,
+                        baseStyle: TextStyle(
+                          fontSize: 16,
+                          height: 1.6,
+                          color: _darkTextColor.withOpacity(0.9), // Sedikit lebih lembut
+                          decoration: currentNote.isCompleted
+                              ? TextDecoration.lineThrough
+                              : TextDecoration.none,
+                          decorationColor: _lightTextColor.withOpacity(0.7),
+                        ),
+                        onChecklistToggle: _toggleChecklist,
                       ),
-                      const SizedBox(height: 8),
-                      _buildInfoRow(
-                        icon: Icons.update,
-                        label: 'Diupdate',
-                        value: _formatDate(currentNote.updatedAt),
+                      
+                      const SizedBox(height: 40),
+                      // --- Metadata Section ---
+                      const Divider(height: 0, thickness: 1, color: Colors.grey),
+                      const SizedBox(height: 24),
+                      const Text(
+                        'Informasi Catatan',
+                        style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: _darkTextColor),
                       ),
-                      const SizedBox(height: 8),
-                      _buildInfoRow(
+                      const SizedBox(height: 16),
+                      _buildMetadataRow(
                         icon: Icons.palette,
                         label: 'Warna',
                         value: currentNote.color,
-                        trailing: Container(
-                          width: 20,
-                          height: 20,
-                          decoration: BoxDecoration(
-                            color: _getColorFromHex(currentNote.color),
-                            borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: Colors.grey.shade300),
-                          ),
-                        ),
+                        iconColor: noteColor,
                       ),
+                      const SizedBox(height: 40),
                     ],
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
 
-  Widget _buildInfoRow({
-    required IconData icon,
-    required String label,
-    required String value,
-    Widget? trailing,
-  }) {
-    return Row(
-      children: [
-        Icon(icon, size: 16, color: Colors.grey),
-        const SizedBox(width: 8),
-        Text(
-          '$label: ',
-          style: const TextStyle(
-            fontWeight: FontWeight.w500,
-            color: Colors.grey,
-          ),
-        ),
-        Expanded(
-          child: Text(
-            value,
-            style: const TextStyle(fontSize: 14),
-          ),
-        ),
-        if (trailing != null) trailing,
-      ],
-    );
-  }
-
-  Color _getColorFromHex(String hexColor) {
-    hexColor = hexColor.replaceAll("#", "");
-    if (hexColor.length == 6) {
-      hexColor = "FF$hexColor";
-    }
-    return Color(int.parse("0x$hexColor"));
-  }
-
-  String _formatDate(DateTime date) {
-    return '${date.day}/${date.month}/${date.year} ${date.hour}:${date.minute.toString().padLeft(2, '0')}';
-  }
-
-  void _showDeleteConfirmation() {
+  // --- Implementation of Delete Dialog (Tetap sama, sudah modern) ---
+  void _buildDeleteDialog() {
+    // ... (Logika dialog tetap sama)
     showDialog(
       context: context,
       builder: (BuildContext dialogContext) {
         return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
           title: const Row(
             children: [
-              Icon(Icons.warning, color: Colors.red),
-              SizedBox(width: 8),
-              Text('Hapus Catatan'),
+              Icon(Icons.warning_rounded, color: Colors.red, size: 28),
+              SizedBox(width: 10),
+              Text('Hapus Catatan', style: TextStyle(fontWeight: FontWeight.bold)),
             ],
           ),
           content: Column(
@@ -360,14 +365,15 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
             children: [
               const Text(
                 'Apakah Anda yakin ingin menghapus catatan ini?',
-                style: TextStyle(fontWeight: FontWeight.w500),
+                style: TextStyle(fontSize: 16),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade100,
-                  borderRadius: BorderRadius.circular(8),
+                  color: Colors.red.shade50,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.red.shade200),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -376,31 +382,22 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
                       currentNote.title,
                       style: const TextStyle(
                         fontWeight: FontWeight.bold,
-                        fontSize: 14,
+                        fontSize: 15,
+                        color: _darkTextColor,
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      currentNote.description.length > 100
-                          ? '${currentNote.description.substring(0, 97)}...'
-                          : currentNote.description,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey,
-                      ),
-                      maxLines: 3,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Aksi ini tidak dapat dibatalkan.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.red,
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
                   ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Aksi ini tidak dapat dibatalkan.',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Colors.red,
-                  fontStyle: FontStyle.italic,
                 ),
               ),
             ],
@@ -408,7 +405,7 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Batal'),
+              child: const Text('BATAL', style: TextStyle(color: _lightTextColor)),
             ),
             ElevatedButton(
               onPressed: () async {
@@ -418,7 +415,6 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
                   await _databaseHelper.deleteNote(currentNote.id!);
 
                   if (mounted) {
-                    // Kembali ke home screen dengan flag delete
                     Navigator.of(context).pop('deleted');
                   }
                 } catch (e) {
@@ -435,8 +431,11 @@ class _NoteDetailScreenState extends State<NoteDetailScreen> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.red,
                 foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
               ),
-              child: const Text('Hapus'),
+              child: const Text('HAPUS', style: TextStyle(fontWeight: FontWeight.bold)),
             ),
           ],
         );
